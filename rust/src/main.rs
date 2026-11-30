@@ -8,6 +8,7 @@ mod cli;
 mod config;
 mod dispatch;
 mod error;
+mod scan_pipeline;
 mod subcommands;
 #[cfg(test)]
 mod test_support;
