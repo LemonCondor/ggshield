@@ -16,11 +16,8 @@ use log::LevelFilter;
 use serde_yaml_ng::Error as YamlError;
 
 use crate::cli::GGShield;
-use crate::config::config_parameter::ConfigParameter;
-pub use crate::config::config_parameter::ConfigParameterValue;
-use crate::config::config_parameter::ConfigParameterValue::{
-    CommandArg, DefaultValue, DotEnv, ProcessEnv,
-};
+use crate::config::config_parameter::ConfigParameterValue::{CommandArg, DotEnv, ProcessEnv};
+pub use crate::config::config_parameter::{ConfigParameter, ConfigParameterValue, HasDefault};
 pub use crate::config::sources::{Setting, Sources};
 use crate::error::Error;
 
@@ -60,10 +57,10 @@ pub enum ConfigError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub config_path: ConfigParameter<PathBuf>,
-    pub instance: ConfigParameter<DashboardUrl>,
-    pub verbosity: ConfigParameter<LevelFilter>,
-    pub insecure: ConfigParameter<bool>,
-    pub check_for_updates: ConfigParameter<bool>,
+    pub instance: ConfigParameter<DashboardUrl, HasDefault>,
+    pub verbosity: ConfigParameter<LevelFilter, HasDefault>,
+    pub insecure: ConfigParameter<bool, HasDefault>,
+    pub check_for_updates: ConfigParameter<bool, HasDefault>,
     pub api_key: ConfigParameter<ApiKey>,
 }
 
@@ -97,7 +94,8 @@ impl TryFrom<&Sources> for Config {
                 .key("instance")
                 .default_value(DashboardUrl::default()),
         )?;
-        let api_url = sources.setting::<ApiUrl>(Setting::new().variable("GITGUARDIAN_API_URL"))?;
+        let api_url =
+            sources.setting::<ApiUrl, _>(Setting::new().variable("GITGUARDIAN_API_URL"))?;
         let instance_in_environment = instance
             .values()
             .iter()
@@ -108,10 +106,9 @@ impl TryFrom<&Sources> for Config {
             }
         }
 
-        let verbose = sources.setting::<u8>(Setting::new().option("verbose"))?;
+        let verbose = sources.setting::<u8, _>(Setting::new().option("verbose"))?;
         let debug = sources.flag(Setting::new().option("debug"));
-        let mut verbosity = ConfigParameter::default();
-        verbosity.push(DefaultValue(LevelFilter::Info));
+        let mut verbosity = ConfigParameter::with_default(LevelFilter::Info);
         match (debug.value().copied(), verbose.value().copied()) {
             (Some(true), _) | (_, Some(2..)) => verbosity.push(CommandArg(LevelFilter::Trace)),
             (_, Some(1)) => verbosity.push(CommandArg(LevelFilter::Debug)),
@@ -131,8 +128,7 @@ impl TryFrom<&Sources> for Config {
 
         let check = sources.flag(Setting::new().option("check_for_updates"));
         let no_check = sources.flag(Setting::new().option("no_check_for_updates"));
-        let mut check_for_updates = ConfigParameter::default();
-        check_for_updates.push(DefaultValue(true));
+        let mut check_for_updates = ConfigParameter::with_default(true);
         match (check.value().copied(), no_check.value().copied()) {
             (Some(true), Some(true)) => {
                 let conflict = GGShield::command().error(

@@ -18,33 +18,45 @@ use clap::ArgMatches;
 use clap::parser::ValueSource;
 use serde::de::DeserializeOwned;
 
-use crate::config::config_parameter::ConfigParameter;
 use crate::config::config_parameter::ConfigParameterValue::{
-    CommandArg, DefaultValue, DotEnv, GlobalConfig, LocalConfig, ProcessEnv,
+    CommandArg, DotEnv, GlobalConfig, LocalConfig, ProcessEnv,
 };
+use crate::config::config_parameter::{ConfigParameter, DefaultState, HasDefault, NoDefault};
 use crate::config::env::Env;
 use crate::config::file::ConfigFile;
 use crate::error::{Cause, Error};
 
-pub struct Setting<T> {
+pub struct Setting<T, D: DefaultState = NoDefault> {
     option: Option<&'static str>,
     variable: Option<&'static str>,
     key: Option<&'static str>,
-    default: Option<T>,
     allow_dot_env: bool,
+    default: D::Default<T>,
 }
 
-impl<T> Setting<T> {
+impl<T> Setting<T, NoDefault> {
     pub fn new() -> Self {
         Self {
             option: None,
             variable: None,
             key: None,
-            default: None,
             allow_dot_env: true,
+            default: (),
         }
     }
 
+    pub fn default_value(self, value: T) -> Setting<T, HasDefault> {
+        Setting {
+            option: self.option,
+            variable: self.variable,
+            key: self.key,
+            allow_dot_env: self.allow_dot_env,
+            default: value,
+        }
+    }
+}
+
+impl<T, D: DefaultState> Setting<T, D> {
     pub fn option(mut self, name: &'static str) -> Self {
         self.option = Some(name);
         self
@@ -60,18 +72,13 @@ impl<T> Setting<T> {
         self
     }
 
-    pub fn default_value(mut self, value: T) -> Self {
-        self.default = Some(value);
-        self
-    }
-
     pub fn without_dot_env(mut self) -> Self {
         self.allow_dot_env = false;
         self
     }
 }
 
-impl<T> Default for Setting<T> {
+impl<T> Default for Setting<T, NoDefault> {
     fn default() -> Self {
         Self::new()
     }
@@ -102,12 +109,15 @@ impl Sources {
         })
     }
 
-    pub fn setting<T>(&self, setting: Setting<T>) -> Result<ConfigParameter<T>, Error>
+    pub fn setting<T, D: DefaultState>(
+        &self,
+        setting: Setting<T, D>,
+    ) -> Result<ConfigParameter<T, D>, Error>
     where
         T: FromStr,
         T::Err: StdError + Send + Sync + 'static,
     {
-        let mut parameter = ConfigParameter::default();
+        let mut parameter = ConfigParameter::new(setting.default);
         if let Some(name) = setting.option
             && let Some(text) = argument(&self.args, name)
         {
@@ -136,9 +146,6 @@ impl Sources {
                 parameter.push(GlobalConfig(parse(&text, file.location(key))?));
             }
         }
-        if let Some(default) = setting.default {
-            parameter.push(DefaultValue(default));
-        }
         Ok(parameter)
     }
 
@@ -156,8 +163,8 @@ impl Sources {
         Ok(parameter)
     }
 
-    pub fn flag(&self, setting: Setting<bool>) -> ConfigParameter<bool> {
-        let mut parameter = ConfigParameter::default();
+    pub fn flag<D: DefaultState>(&self, setting: Setting<bool, D>) -> ConfigParameter<bool, D> {
+        let mut parameter = ConfigParameter::new(setting.default);
         if let Some(name) = setting.option
             && let Some(text) = argument(&self.args, name)
         {
@@ -185,9 +192,6 @@ impl Sources {
             {
                 parameter.push(GlobalConfig(flag));
             }
-        }
-        if let Some(default) = setting.default {
-            parameter.push(DefaultValue(default));
         }
         parameter
     }

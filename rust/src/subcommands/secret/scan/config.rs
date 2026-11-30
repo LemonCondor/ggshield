@@ -106,7 +106,7 @@ impl SecretScanConfig {
     pub fn new(sources: &Sources, global: Config, args: SecretScanArgs) -> Result<Self, Error> {
         let flag = |option: &'static str, key: &'static str| {
             let setting = Setting::new().option(option).key(key).default_value(false);
-            sources.flag(setting).value().copied().unwrap_or(false)
+            *sources.flag(setting).value()
         };
 
         let mut ignored_detectors = sources.list::<String>("secret.ignored_detectors")?;
@@ -123,8 +123,8 @@ impl SecretScanConfig {
                 .default_value(true),
         );
         let prereceive_remediation_message = sources
-            .setting::<String>(Setting::new().key("secret.prereceive_remediation_message"))?;
-        let source_uuid = sources.setting::<Uuid>(
+            .setting::<String, _>(Setting::new().key("secret.prereceive_remediation_message"))?;
+        let source_uuid = sources.setting::<Uuid, _>(
             Setting::new()
                 .option("source_uuid")
                 .key("secret.source_uuid"),
@@ -159,14 +159,11 @@ impl SecretScanConfig {
                 .cloned()
                 .unwrap_or_default(),
             source_uuid: source_uuid.value().copied(),
-            fail_on_server_error: fail_on_server_error.value().copied().unwrap_or(true),
+            fail_on_server_error: *fail_on_server_error.value(),
             filename_only: flag("filename_only", "secret.filename_only"),
             maximum_document_size: maximum_document_size.value().copied(),
             maximum_documents_per_scan: maximum_documents_per_scan.value().copied(),
-            maximum_workers: maximum_workers
-                .value()
-                .copied()
-                .unwrap_or(DEFAULT_MAXIMUM_WORKERS),
+            maximum_workers: *maximum_workers.value(),
         })
     }
 }
