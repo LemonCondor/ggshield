@@ -67,6 +67,13 @@ pub struct Config {
 #[derive(Clone, PartialEq, Eq)]
 pub struct ApiKey(String);
 
+impl ApiKey {
+    /// Returns the key in clear text.
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
 impl FromStr for ApiKey {
     type Err = Infallible;
 

@@ -5,6 +5,8 @@
 //! use the `context` vector to add context-specific information to an error.
 use std::error::Error as StdError;
 
+use gitguardian_api::models::api_token::scope::ApiTokenScope;
+
 use crate::config::ConfigError;
 use crate::subcommands::secret::scan::ai_hook::config::CredentialStoreError;
 use crate::subcommands::secret::scan::ai_hook::user_config::AiHookFailurePolicy;
@@ -29,6 +31,15 @@ pub enum Cause {
     Unauthorized,
     #[error(transparent)]
     CredentialStore(#[from] CredentialStoreError),
+    #[error(transparent)]
+    TokenStore(#[from] gg_credential_store::CredentialStoreError),
+    #[error(
+        "the GitGuardian token is missing the required scopes: {}",
+        .0.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
+    )]
+    MissingScopes(Vec<ApiTokenScope>),
+    #[error(transparent)]
+    ApiClient(#[from] gitguardian_client::Error),
     #[error("ggshield could not load its configuration")]
     Config(#[from] ConfigError),
     #[error("Invalid scheme for {kind} URL '{url}', expected HTTPS")]
@@ -127,13 +138,16 @@ impl Error {
             ) => ExitCode::GenericFailure,
             (_, Some(Allow)) => ExitCode::Success,
             (_, Some(Block)) => ExitCode::HookBlock,
-            (Cause::Unauthorized | Cause::CredentialStore(_), None) => {
+            (Cause::Unauthorized | Cause::CredentialStore(_) | Cause::TokenStore(_), None) => {
                 ExitCode::AuthenticationFailure
             }
             (Cause::InvalidUrlScheme { .. } | Cause::Usage(_) | Cause::InvalidSetting(_), None) => {
                 ExitCode::UsageFailure
             }
-            (Cause::ServerUnavailable(_), None) => ExitCode::ServerUnavailable,
+            (
+                Cause::ServerUnavailable(_) | Cause::ApiClient(gitguardian_client::Error::Ureq(_)),
+                None,
+            ) => ExitCode::ServerUnavailable,
             (
                 Cause::UnrecognizedAgent
                 | Cause::Config(ConfigError::DirectoryNotFound)
@@ -141,7 +155,9 @@ impl Error {
                 | Cause::Tls(_)
                 | Cause::UnexpectedResponse(_)
                 | Cause::Internal
-                | Cause::Unsupported(_),
+                | Cause::Unsupported(_)
+                | Cause::MissingScopes(_)
+                | Cause::ApiClient(_),
                 None,
             ) => ExitCode::GenericFailure,
         }

@@ -8,6 +8,8 @@ mod scannable;
 mod scanner;
 mod secret;
 
-pub use scannable::{Scannable, Skipped};
-pub use scanner::ScanLimits;
-pub use secret::Secret;
+pub use scan_cache::{CacheKey, ScanCache};
+pub use scan_input::{InputItem, ScanInput};
+pub use scannable::{Document, Origin, Scannable, SkipReason, Skipped};
+pub use scanner::{ScanEvent, ScanLimits};
+pub use secret::{ExtendedMatch, IgnoreKind, IgnoreReason, Secret};
