@@ -3,8 +3,11 @@
 //! to define command-specific configuration settings
 //! using the [crate::config::Setting] builder to build
 //! from the collected configuration [crate::config::Sources].
+use std::convert::Infallible;
+use std::fmt;
 use std::io::Error as IoError;
 use std::path::PathBuf;
+use std::str::FromStr;
 
 use clap::CommandFactory;
 use clap::error::ErrorKind;
@@ -61,6 +64,24 @@ pub struct Config {
     pub verbosity: ConfigParameter<LevelFilter>,
     pub insecure: ConfigParameter<bool>,
     pub check_for_updates: ConfigParameter<bool>,
+    pub api_key: ConfigParameter<ApiKey>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct ApiKey(String);
+
+impl FromStr for ApiKey {
+    type Err = Infallible;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        Ok(Self(text.to_owned()))
+    }
+}
+
+impl fmt::Debug for ApiKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ApiKey(..)")
+    }
 }
 
 impl TryFrom<&Sources> for Config {
@@ -125,12 +146,30 @@ impl TryFrom<&Sources> for Config {
             _ => {}
         }
 
+        let api_key = sources.setting(Setting::new().variable("GITGUARDIAN_API_KEY"))?;
+
         Ok(Config {
             config_path,
             instance,
             verbosity,
             insecure,
             check_for_updates,
+            api_key,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// GIVEN an API key
+    /// WHEN it is formatted for debugging
+    /// THEN the key itself does not appear.
+    #[test]
+    fn an_api_key_is_hidden_from_debug_output() {
+        let api_key = ApiKey::from_str("ggtt-v-12345").expect("api key");
+
+        assert!(!format!("{api_key:?}").contains("12345"));
     }
 }

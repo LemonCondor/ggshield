@@ -50,6 +50,8 @@ gg_fs = "0.4.0"
 dotenv = { package = "dotenv-ng", version = "1.0.0" }
 log = "0.4.35"
 clap = { version = "4.6.10", features = ["derive"] }
+uuid = "1.24.0"
+gitguardian-api = "0.3.0"
 
 # O_NOFOLLOW and getuid for the cache files' ownership checks, flock for the
 # keyring lock. Already in the tree transitively; std exposes none of them.
@@ -87,6 +89,7 @@ windows-sys = { version = "0.61", features = [
 
 [dev-dependencies]
 tempfile = "3"
+yare = "3.0.0"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 
 [lints.clippy]

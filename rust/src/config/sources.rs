@@ -16,6 +16,7 @@ use std::str::FromStr;
 
 use clap::ArgMatches;
 use clap::parser::ValueSource;
+use serde::de::DeserializeOwned;
 
 use crate::config::config_parameter::ConfigParameter;
 use crate::config::config_parameter::ConfigParameterValue::{
@@ -137,6 +138,20 @@ impl Sources {
         }
         if let Some(default) = setting.default {
             parameter.push(DefaultValue(default));
+        }
+        Ok(parameter)
+    }
+
+    pub fn list<T: DeserializeOwned>(
+        &self,
+        key: &'static str,
+    ) -> Result<ConfigParameter<Vec<T>>, Error> {
+        let mut parameter = ConfigParameter::default();
+        if let Some(file) = &self.local {
+            parameter.push(LocalConfig(file.list(key)?));
+        }
+        if let Some(file) = &self.global {
+            parameter.push(GlobalConfig(file.list(key)?));
         }
         Ok(parameter)
     }

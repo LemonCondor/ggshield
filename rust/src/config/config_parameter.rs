@@ -7,7 +7,6 @@
 //! generic configuration settings from various sources.
 //! It captures how the various sources are prioritized by
 //! default and allows to inspect settings values from all sources.
-#![cfg_attr(not(test), expect(dead_code))]
 
 /// Holds the value of a configuration parameter from a configuration source.
 #[derive(Debug, Clone, PartialEq, Eq)]
