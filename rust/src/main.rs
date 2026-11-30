@@ -12,6 +12,7 @@ mod scan_pipeline;
 mod subcommands;
 #[cfg(test)]
 mod test_support;
+mod utils;
 
 use std::env::args_os;
 use std::ffi::OsString;
